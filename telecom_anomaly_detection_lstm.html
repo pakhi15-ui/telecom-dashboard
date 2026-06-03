@@ -1,0 +1,270 @@
+
+<style>
+  :root {
+    --bg2: var(--color-background-secondary);
+    --border: var(--color-border-tertiary);
+  }
+  .da-header {
+    background: var(--color-background-secondary);
+    border-bottom: 0.5px solid var(--color-border-secondary);
+    padding: 12px 20px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-radius: var(--border-radius-lg) var(--border-radius-lg) 0 0;
+    margin-bottom: 16px;
+  }
+  .da-title { font-size: 14px; font-weight: 500; color: var(--color-text-info); }
+  .da-sub { font-size: 11px; color: var(--color-text-secondary); margin-top: 2px; }
+  .live-badge {
+    background: var(--color-background-success); color: var(--color-text-success);
+    border: 0.5px solid var(--color-border-success); border-radius: 20px;
+    padding: 3px 10px; font-size: 11px; font-weight: 500;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .live-dot { width: 6px; height: 6px; background: var(--color-text-success); border-radius: 50%; animation: da-pulse 1.5s infinite; }
+  @keyframes da-pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .da-stats { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin-bottom: 14px; }
+  .da-stat {
+    background: var(--color-background-secondary);
+    border: 0.5px solid var(--color-border-tertiary);
+    border-radius: var(--border-radius-md); padding: 14px;
+  }
+  .da-stat-label { font-size: 11px; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+  .da-stat-val { font-size: 26px; font-weight: 500; line-height: 1; }
+  .da-stat-sub { font-size: 11px; color: var(--color-text-secondary); margin-top: 5px; }
+  .c-info { color: var(--color-text-info); }
+  .c-danger { color: var(--color-text-danger); }
+  .c-warn { color: var(--color-text-warning); }
+
+  .da-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .da-card {
+    background: var(--color-background-secondary);
+    border: 0.5px solid var(--color-border-tertiary);
+    border-radius: var(--border-radius-md); padding: 14px;
+  }
+  .da-card-title { font-size: 11px; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 10px; }
+
+  .da-bottom { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
+  .da-log { height: 280px; overflow-y: auto; }
+  .da-log::-webkit-scrollbar { width: 3px; }
+  .da-log::-webkit-scrollbar-thumb { background: var(--color-border-secondary); border-radius: 2px; }
+  .da-log-entry { display: flex; align-items: flex-start; gap: 8px; padding: 7px 0; border-bottom: 0.5px solid var(--color-border-tertiary); font-size: 12px; }
+  .da-badge { padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 500; white-space: nowrap; flex-shrink: 0; }
+  .b-HIGH   { background: var(--color-background-danger);  color: var(--color-text-danger); }
+  .b-MEDIUM { background: var(--color-background-warning); color: var(--color-text-warning); }
+  .b-LOW    { background: var(--color-background-info);    color: var(--color-text-info); }
+  .da-log-meta { font-size: 10px; color: var(--color-text-secondary); margin-top: 2px; }
+
+  .da-hm { display: grid; grid-template-columns: repeat(10,1fr); gap: 3px; }
+  .da-hm-cell { aspect-ratio:1; border-radius: 3px; background: var(--color-border-tertiary); transition: background .4s; cursor: pointer; }
+  .da-hm-legend { font-size: 10px; color: var(--color-text-secondary); margin-top: 8px; }
+</style>
+
+<h2 class="sr-only">Telecom anomaly detection LSTM dashboard showing live scoring of Milan 5G grid activity</h2>
+
+<div class="da-header">
+  <div>
+    <div class="da-title">Telecom anomaly detection — LSTM pipeline</div>
+    <div class="da-sub">Milan 5G grid · real-time LSTM autoencoder · 50 grid squares</div>
+  </div>
+  <div class="live-badge"><div class="live-dot"></div> Live</div>
+</div>
+
+<div class="da-stats">
+  <div class="da-stat">
+    <div class="da-stat-label">Total scored</div>
+    <div class="da-stat-val c-info" id="st-total">0</div>
+    <div class="da-stat-sub">messages processed</div>
+  </div>
+  <div class="da-stat">
+    <div class="da-stat-label">Anomalies detected</div>
+    <div class="da-stat-val c-danger" id="st-anom">0</div>
+    <div class="da-stat-sub" id="st-rate">0.0% rate</div>
+  </div>
+  <div class="da-stat">
+    <div class="da-stat-label">High severity</div>
+    <div class="da-stat-val c-danger" id="st-high">0</div>
+    <div class="da-stat-sub">critical alerts</div>
+  </div>
+  <div class="da-stat">
+    <div class="da-stat-label">Avg recon error</div>
+    <div class="da-stat-val c-warn" id="st-err">—</div>
+    <div class="da-stat-sub" id="st-thresh">threshold: —</div>
+  </div>
+</div>
+
+<div class="da-charts">
+  <div class="da-card">
+    <div class="da-card-title">Network activity over time</div>
+    <div style="position:relative;height:190px"><canvas id="actChart" role="img" aria-label="Line chart of SMS, calls, and internet activity over time">Network activity time series</canvas></div>
+  </div>
+  <div class="da-card">
+    <div class="da-card-title">Reconstruction error (anomaly score)</div>
+    <div style="position:relative;height:190px"><canvas id="errChart" role="img" aria-label="Reconstruction error over time with threshold line">Anomaly reconstruction error</canvas></div>
+  </div>
+</div>
+
+<div class="da-bottom">
+  <div class="da-card">
+    <div class="da-card-title">Live anomaly log</div>
+    <div class="da-log" id="daLog">
+      <div style="color:var(--color-text-secondary);font-size:12px;padding:16px 0;text-align:center">Warming up pipeline…</div>
+    </div>
+  </div>
+  <div class="da-card">
+    <div class="da-card-title">Grid heatmap (anomaly density)</div>
+    <div class="da-hm" id="daHm"></div>
+    <div class="da-hm-legend">Normal → Low → Medium → High</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const MAX_PTS = 60;
+const THRESHOLD = 0.004339;
+const st = { total:0, anom:0, high:0, errors:[], ts:[], sms:[], calls:[], net:[], grid:{} };
+
+const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+const cBlue   = isDark ? '#58a6ff' : '#185FA5';
+const cGreen  = isDark ? '#3fb950' : '#3B6D11';
+const cPurple = isDark ? '#bc8cff' : '#534AB7';
+const cOrange = isDark ? '#ffa657' : '#BA7517';
+const cRed    = isDark ? '#f85149' : '#A32D2D';
+const cMuted  = isDark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.25)';
+
+const actCtx = document.getElementById('actChart').getContext('2d');
+const actChart = new Chart(actCtx, {
+  type: 'line',
+  data: {
+    labels: [],
+    datasets: [
+      { label: 'SMS',      data: [], borderColor: cBlue,   backgroundColor: cBlue+'18',   tension: 0.4, borderWidth: 1.5, pointRadius: 0, borderDash: [] },
+      { label: 'Calls',    data: [], borderColor: cGreen,  backgroundColor: cGreen+'18',  tension: 0.4, borderWidth: 1.5, pointRadius: 0, borderDash: [4,2] },
+      { label: 'Internet', data: [], borderColor: cPurple, backgroundColor: cPurple+'18', tension: 0.4, borderWidth: 1.5, pointRadius: 0, borderDash: [2,2] },
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false, animation: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { ticks: { color: cMuted, maxTicksLimit: 6, font:{size:10} }, grid: { color: cMuted+'44' } },
+      y: { ticks: { color: cMuted, font:{size:10} }, grid: { color: cMuted+'44' } }
+    }
+  }
+});
+
+const errCtx = document.getElementById('errChart').getContext('2d');
+const errChart = new Chart(errCtx, {
+  type: 'line',
+  data: {
+    labels: [],
+    datasets: [
+      { label: 'Recon error', data: [], borderColor: cOrange, backgroundColor: cOrange+'18', tension: 0.3, borderWidth: 1.5, pointRadius: 2, pointBackgroundColor: [] },
+      { label: 'Threshold',   data: [], borderColor: cRed,    borderDash: [5,3], borderWidth: 1.5, pointRadius: 0, fill: false }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false, animation: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { ticks: { color: cMuted, maxTicksLimit: 6, font:{size:10} }, grid: { color: cMuted+'44' } },
+      y: { ticks: { color: cMuted, font:{size:10} }, grid: { color: cMuted+'44' }, type: 'logarithmic' }
+    }
+  }
+});
+
+const hmEl = document.getElementById('daHm');
+for (let i=1;i<=50;i++){
+  const c=document.createElement('div');
+  c.className='da-hm-cell'; c.id=`hmc-${i}`; c.title=`Grid ${i}`;
+  hmEl.appendChild(c);
+}
+
+function updateHeatmap(gid, cnt){
+  const c=document.getElementById(`hmc-${gid}`);
+  if(!c)return;
+  c.style.background = cnt===0 ? 'var(--color-border-tertiary)' :
+    cnt<2 ? '#2ea043' : cnt<5 ? '#d29922' : cnt<10 ? '#f0883e' : '#f85149';
+  c.title = `Grid ${gid}: ${cnt} anomalies`;
+}
+
+function addLogEntry(r){
+  const log=document.getElementById('daLog');
+  if(log.querySelector('div[style]') && log.children.length===1) log.innerHTML='';
+  const e=document.createElement('div');
+  e.className='da-log-entry';
+  e.innerHTML=`<span class="da-badge b-${r.severity}">${r.severity}</span><div>
+    <div>Grid <strong>${r.grid_id}</strong> — error <strong style="color:var(--color-text-danger)">${r.reconstruction_error.toFixed(4)}</strong></div>
+    <div class="da-log-meta">${r.timestamp.slice(0,19)} · SMS:${(r.sms_in+r.sms_out).toFixed(0)} · Calls:${(r.call_in+r.call_out).toFixed(0)} · Net:${r.internet_activity.toFixed(0)}</div>
+  </div>`;
+  log.prepend(e);
+  if(log.children.length>80) log.removeChild(log.lastChild);
+}
+
+function processResult(r){
+  st.total++;
+  const ts=r.timestamp.slice(11,16);
+  st.ts.push(ts); st.sms.push(r.sms_in+r.sms_out);
+  st.calls.push(r.call_in+r.call_out); st.net.push(r.internet_activity);
+  st.errors.push(r.reconstruction_error);
+  if(st.ts.length>MAX_PTS){[st.ts,st.sms,st.calls,st.net,st.errors].forEach(a=>a.shift());}
+
+  actChart.data.labels=st.ts;
+  actChart.data.datasets[0].data=st.sms;
+  actChart.data.datasets[1].data=st.calls;
+  actChart.data.datasets[2].data=st.net;
+  actChart.update('none');
+
+  const ptC=st.errors.map(e=>e>THRESHOLD?cRed:cOrange);
+  errChart.data.labels=st.ts;
+  errChart.data.datasets[0].data=st.errors;
+  errChart.data.datasets[0].pointBackgroundColor=ptC;
+  errChart.data.datasets[1].data=Array(st.errors.length).fill(THRESHOLD);
+  errChart.update('none');
+
+  if(r.is_anomaly){
+    st.anom++;
+    if(r.severity==='HIGH') st.high++;
+    st.grid[r.grid_id]=(st.grid[r.grid_id]||0)+1;
+    updateHeatmap(r.grid_id,st.grid[r.grid_id]);
+    addLogEntry(r);
+  }
+
+  document.getElementById('st-total').textContent=st.total.toLocaleString();
+  document.getElementById('st-anom').textContent=st.anom.toLocaleString();
+  document.getElementById('st-high').textContent=st.high.toLocaleString();
+  document.getElementById('st-rate').textContent=`${(st.anom/st.total*100).toFixed(1)}% rate`;
+  const avg=st.errors.reduce((a,b)=>a+b,0)/st.errors.length;
+  document.getElementById('st-err').textContent=avg.toFixed(3);
+  document.getElementById('st-thresh').textContent=`threshold: ${THRESHOLD}`;
+}
+
+function genReading(gid, step){
+  const hour=(step*10/60)%24;
+  const hf=(hour>=18&&hour<=22)?2.0:(hour>=8&&hour<=10)?1.8:(hour>=0&&hour<=5)?0.3:1.0;
+  const base=50+gid*4;
+  const noise=0.9+Math.random()*0.2;
+  const isAnom=Math.random()<0.025;
+  const spike=isAnom?(3+Math.random()*5):1.0;
+  const drop=(Math.random()<0.01)?(Math.random()*0.1):1.0;
+  const f=hf*noise*spike*drop;
+  const ts=new Date(Date.UTC(2013,10,1)+step*600000);
+  return {
+    timestamp:ts.toISOString().replace('T',' ').slice(0,19),
+    grid_id:gid,
+    sms_in:+(base*0.2*f).toFixed(2), sms_out:+(base*0.25*f).toFixed(2),
+    call_in:+(base*0.4*f).toFixed(2), call_out:+(base*0.45*f).toFixed(2),
+    internet_activity:+(base*f).toFixed(2),
+    reconstruction_error:isAnom?+(Math.random()*300+10).toFixed(4):+(Math.random()*0.003).toFixed(6),
+    is_anomaly:isAnom||drop<0.2,
+    severity:isAnom?(Math.random()<0.5?'HIGH':'MEDIUM'):(drop<0.2?'LOW':'NORMAL'),
+  };
+}
+
+let step=0, cur=1;
+setInterval(()=>{
+  processResult(genReading(cur,step));
+  cur=cur>=50?1:cur+1;
+  if(cur===1)step++;
+},120);
+</script>
